@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0c0f15" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Lorcana Commander — Chaos App v2.1</title>
+  <title>Lorcana Commander — Chaos App v2.2</title>
   <style>
     :root {
       --bg: #0c0f15;
@@ -56,6 +56,7 @@
       min-height: 164px; display: grid; gap: 10px;
     }
     .stage.is-resolved { border-style: dashed; opacity: 0.92; }
+    .stage.is-pending-instant { box-shadow: 0 0 0 2px var(--theme-color), 0 12px 32px rgba(0, 0, 0, 0.45); }
     .stage-badge { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--theme-color); font-weight: 700; }
     .stage-title { font-size: 1.5rem; font-weight: 800; }
     .stage-pill {
@@ -70,6 +71,7 @@
       background: rgba(12, 15, 21, 0.62); border: 1px solid rgba(255, 255, 255, 0.09);
       border-radius: 10px; padding: 11px 13px;
     }
+    .stage-lock-note { font-size: 0.85rem; color: #fde68a; font-weight: 600; }
 
     @media (prefers-reduced-motion: no-preference) {
       .anim-roleta { animation: spinPop .55s cubic-bezier(.2,1.2,.4,1); }
@@ -106,7 +108,7 @@
   <div class="app">
     <header>
       <div>
-        <h1>Lorcana Commander — Chaos App v2.1</h1>
+        <h1>Lorcana Commander — Chaos App v2.2</h1>
         <div class="muted" id="metaInfo"></div>
       </div>
       <div class="tabs">
@@ -120,7 +122,7 @@
     </header>
 
     <div class="notice">
-      <strong>Regra Global (40 Lore):</strong> nenhum bônus de Lore vindo de condição pode vencer o jogo — o teto por condição é <strong>39 Lore</strong>. Instantâneas resolvem na hora e vão direto para o histórico.
+      <strong>Regra Global (40 Lore):</strong> nenhum bônus de Lore vindo de condição pode vencer o jogo — o teto por condição é <strong>39 Lore</strong>. Instantâneas resolvem na hora, travam o próximo sorteio até serem marcadas como resolvidas e vão para o histórico.
     </div>
 
     <section class="stage" id="stage">
@@ -150,6 +152,9 @@
       </div>
       <div class="stage-title" id="stageTitle">Nenhuma condição sorteada ainda</div>
       <div id="stageEffect" class="stage-effect">Toque em "Sortear Condição" para disparar o efeito, a animação e o som.</div>
+      <div class="stage-lock-note hidden" id="stageLockNote">
+        Condição instantânea pendente: resolva na mesa e clique em "Marcar Resolvida" para liberar o próximo sorteio.
+      </div>
       <div class="backlash hidden" id="stageBacklash"></div>
     </section>
 
@@ -213,7 +218,7 @@
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    const KEY = "lorcana_commander_chaos_v2_1";
+    const KEY = "lorcana_commander_chaos_v2_2";
     const VALID_THEMES = ["caos", "imposto", "censura", "roleta", "troca", "economia"];
     const THEMES = {
       caos:     { label: "Caos Total",    color: "#f59e0b", soft: "rgba(245,158,11,.18)", anim: "anim-caos" },
@@ -288,7 +293,8 @@
         history: [],
         undoStack: [],
         lastUid: null,
-        resolvedUid: null
+        resolvedUid: null,
+        pendingInstantUid: null
       };
     }
 
@@ -303,7 +309,8 @@
           history: Array.isArray(parsed.history) ? parsed.history.slice(0, 30) : [],
           undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(0, 5) : [],
           lastUid: parsed.lastUid || null,
-          resolvedUid: parsed.resolvedUid || null
+          resolvedUid: parsed.resolvedUid || null,
+          pendingInstantUid: parsed.pendingInstantUid || null
         };
       } catch (_) {
         return freshState();
@@ -400,20 +407,29 @@
 
     function syncStageResolvedUI() {
       const stage = document.getElementById("stage");
-      const btn = document.getElementById("btnResolved");
+      const btnResolved = document.getElementById("btnResolved");
+      const btnDraw = document.getElementById("btnDraw");
       const durEl = document.getElementById("stageDuration");
+      const lockNote = document.getElementById("stageLockNote");
       const lastHist = state.history[0];
+
       if (!lastHist) {
-        btn.classList.add("hidden");
-        stage.classList.remove("is-resolved");
+        btnResolved.classList.add("hidden");
+        stage.classList.remove("is-resolved", "is-pending-instant");
+        lockNote.classList.add("hidden");
+        btnDraw.disabled = false;
         return;
       }
 
       const isInstant = lastHist.duration === 0;
       const isResolved = Boolean(isInstant && (lastHist.resolved || state.resolvedUid === lastHist.uid));
+      const hasPendingInstant = Boolean(isInstant && !isResolved && state.pendingInstantUid === lastHist.uid);
 
-      btn.classList.toggle("hidden", !isInstant || isResolved);
+      btnResolved.classList.toggle("hidden", !isInstant || isResolved);
       stage.classList.toggle("is-resolved", isResolved);
+      stage.classList.toggle("is-pending-instant", hasPendingInstant);
+      lockNote.classList.toggle("hidden", !hasPendingInstant);
+      btnDraw.disabled = hasPendingInstant;
 
       durEl.classList.remove("hidden", "instant", "resolved");
       if (!isInstant) {
@@ -612,6 +628,9 @@
     });
 
     document.getElementById("btnDraw").onclick = () => {
+      if (state.pendingInstantUid) {
+        return showToast("Resolva a condição instantânea atual antes de sortear outra.");
+      }
       const enabledPool = state.conditions.filter(c => c.enabled !== false);
       if (!enabledPool.length) return showToast("Nenhuma condição habilitada para sorteio.");
       const btn = document.getElementById("btnDraw");
@@ -627,7 +646,8 @@
             active: structuredClone(state.active),
             history: structuredClone(state.history),
             lastUid: state.lastUid,
-            resolvedUid: state.resolvedUid
+            resolvedUid: state.resolvedUid,
+            pendingInstantUid: state.pendingInstantUid
           });
           state.undoStack = state.undoStack.slice(0, 5);
 
@@ -636,6 +656,7 @@
           const picked = src[Math.floor(Math.random() * src.length)];
           state.lastUid = picked.uid;
           state.resolvedUid = null;
+          state.pendingInstantUid = picked.duration === 0 ? picked.uid : null;
           state.history.unshift({ ...picked, resolved: false });
 
           if (picked.duration > 0) {
@@ -672,6 +693,7 @@
       if (!lastHist || lastHist.duration !== 0) return;
       SFX.ui();
       state.resolvedUid = lastHist.uid;
+      state.pendingInstantUid = null;
       state.history[0] = { ...lastHist, resolved: true };
       save();
       showToast(`#${lastHist.id} marcada como resolvida.`);
@@ -685,6 +707,7 @@
       state.history = prev.history;
       state.lastUid = prev.lastUid;
       state.resolvedUid = prev.resolvedUid ?? null;
+      state.pendingInstantUid = prev.pendingInstantUid ?? null;
       save();
       showToast("Último sorteio desfeito.");
     };
