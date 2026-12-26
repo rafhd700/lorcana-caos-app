@@ -1,0 +1,9 @@
+{
+  "name": "Lorcana Commander — Chaos App",
+  "short_name": "Lorcana Caos",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0c0f15",
+  "theme_color": "#0c0f15",
+  "icons": []
+}

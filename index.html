@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0c0f15" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Lorcana Commander — Chaos App</title>
+  <style>
+    :root {
+      --bg: #0c0f15;
+      --panel: #151a24;
+      --panel-2: #1d2433;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #2b3548;
+      --theme-color: #f59e0b;
+      --theme-soft: rgba(245, 158, 11, 0.18);
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .app { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 13px; border-radius: 10px; cursor: pointer; font-weight: 600;
+      transition: transform .12s, border-color .15s; min-height: 40px;
+    }
+    button:hover { border-color: var(--theme-color); }
+    button:active { transform: scale(0.97); }
+    button.primary { background: var(--theme-color); color: #111; border: none; }
+    button.danger { border-color: rgba(239,68,68,.55); color: #fca5a5; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tab.active { background: var(--theme-soft); border-color: var(--theme-color); color: #fff; }
+
+    .stage {
+      position: relative; overflow: hidden;
+      background: radial-gradient(circle at top right, var(--theme-soft), var(--panel) 62%);
+      border: 1px solid var(--theme-color); border-radius: 16px; padding: 18px;
+      min-height: 152px; display: grid; gap: 8px;
+    }
+    .stage-badge { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--theme-color); font-weight: 700; }
+    .stage-title { font-size: 1.45rem; font-weight: 800; }
+    .anim-roleta { animation: spinPop .55s cubic-bezier(.2,1.2,.4,1); }
+    .anim-imposto { animation: slamDown .45s ease-out; }
+    .anim-censura { animation: glitchCut .5s steps(2, end); }
+    .anim-caos { animation: chaosShake .6s ease-in-out; }
+    .anim-troca { animation: flipSlide .55s ease; }
+    .anim-default { animation: fadeRise .35s ease; }
+
+    @keyframes spinPop { 0% { transform: scale(.82) rotate(-8deg); opacity: .2; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+    @keyframes slamDown { 0% { transform: translateY(-28px) scale(1.06); opacity: 0; } 70% { transform: translateY(4px); } 100% { transform: translateY(0); opacity: 1; } }
+    @keyframes glitchCut { 0% { clip-path: inset(0 0 100% 0); letter-spacing: .35em; } 100% { clip-path: inset(0 0 0 0); letter-spacing: normal; } }
+    @keyframes chaosShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-8px) rotate(-1.5deg); } 50% { transform: translateX(8px) rotate(1.5deg); } 80% { transform: translateX(-4px); } }
+    @keyframes flipSlide { 0% { transform: perspective(600px) rotateY(75deg); opacity: 0; } 100% { transform: perspective(600px) rotateY(0); opacity: 1; } }
+    @keyframes fadeRise { 0% { transform: translateY(10px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+
+    .grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 16px; }
+    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .active-card { background: var(--panel-2); border-left: 4px solid var(--theme-color); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+    .backlash { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(239,68,68,.12); border-left: 3px solid var(--danger); color: #fecaca; font-size: 0.9rem; }
+    form { display: grid; gap: 10px; }
+    input, select, textarea {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; font-size: 0.95rem;
+    }
+    textarea { min-height: 74px; resize: vertical; }
+    .deck-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--border); align-items: start; }
+    .hidden { display: none; }
+    .pill { font-size: 0.78rem; padding: 3px 9px; border-radius: 999px; background: var(--theme-soft); color: var(--text); border: 1px solid var(--theme-color); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Lorcana Commander — Chaos App</h1>
+        <div class="muted" id="metaInfo"></div>
+      </div>
+      <div class="tabs">
+        <button id="btnSound">Som: Ligado</button>
+        <input type="range" id="soundVol" min="0" max="1" step="0.05" value="0.35" title="Volume" style="width:88px;" />
+        <button class="tab active" data-view="mesa">Mesa</button>
+        <button class="tab" data-view="baralho">Baralho &amp; Editor</button>
+        <button class="hidden" id="btnInstall">Instalar App</button>
+      </div>
+    </header>
+
+    <section class="stage" id="stage">
+      <div class="row" style="justify-content:space-between;">
+        <span class="stage-badge" id="stageTheme">Pronto para o sorteio</span>
+        <div class="row">
+          <label class="muted" style="display:flex;gap:6px;align-items:center;">
+            <input type="checkbox" id="allowStack" checked style="width:auto;" /> Empilhar
+          </label>
+          <button class="primary" id="btnDraw">Sortear Condição</button>
+          <button id="btnTick">Avançar Rodada</button>
+        </div>
+      </div>
+      <div class="stage-title" id="stageTitle">Nenhuma condição sorteada ainda</div>
+      <div id="stageEffect" class="muted">Toque em "Sortear Condição" para disparar o efeito, a animação e o som.</div>
+      <div class="backlash hidden" id="stageBacklash"></div>
+    </section>
+
+    <div id="view-mesa" class="grid">
+      <section class="card">
+        <h2 style="margin:0 0 12px;font-size:1.05rem;">Condições Ativas</h2>
+        <div id="activeList"></div>
+      </section>
+      <section class="card">
+        <h2 style="margin:0 0 12px;font-size:1.05rem;">Últimos Sorteios</h2>
+        <div id="historyList" class="muted">Sem histórico ainda.</div>
+      </section>
+    </div>
+
+    <div id="view-baralho" class="grid hidden">
+      <section class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <input type="search" id="searchDeck" placeholder="Buscar por nome, efeito ou tema..." style="max-width:340px;" />
+          <div class="row">
+            <button id="btnExport">Exportar JSON</button>
+            <button id="btnImport">Importar JSON</button>
+            <button class="danger" id="btnReset">Restaurar 25</button>
+            <input type="file" id="fileInput" class="hidden" accept=".json" />
+          </div>
+        </div>
+        <div id="deckList"></div>
+      </section>
+
+      <section class="card">
+        <h2 id="formTitle" style="margin:0 0 12px;font-size:1.05rem;">Adicionar Condição</h2>
+        <form id="condForm">
+          <input type="hidden" id="editId" />
+          <input type="text" id="name" placeholder="Nome da condição" required />
+          <select id="theme">
+            <option value="caos">Caos / Surto</option>
+            <option value="imposto">Imposto / Fiscalização</option>
+            <option value="censura">Censura / Silêncio</option>
+            <option value="roleta">Roleta / Sorte</option>
+            <option value="troca">Troca / Inversão</option>
+            <option value="economia">Economia / Ink</option>
+          </select>
+          <select id="duration">
+            <option value="0">Instantâneo</option>
+            <option value="1">1 turno</option>
+            <option value="2">2 turnos</option>
+            <option value="3">3 turnos</option>
+            <option value="4">4 turnos</option>
+            <option value="5">5 turnos</option>
+          </select>
+          <textarea id="effect" placeholder="Efeito principal" required></textarea>
+          <textarea id="backlash" placeholder="Backlash obrigatório" required></textarea>
+          <div class="row">
+            <button type="submit" class="primary">Salvar</button>
+            <button type="button" id="btnCancel">Limpar</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const KEY = "lorcana_commander_chaos_pwa_v1";
+    const THEMES = {
+      caos:     { label: "Caos Total",    color: "#f59e0b", soft: "rgba(245,158,11,.18)", anim: "anim-caos" },
+      imposto:  { label: "Burocracia",    color: "#ef4444", soft: "rgba(239,68,68,.18)",  anim: "anim-imposto" },
+      censura:  { label: "Censura",       color: "#a855f7", soft: "rgba(168,85,247,.18)", anim: "anim-censura" },
+      roleta:   { label: "Roleta",        color: "#22c55e", soft: "rgba(34,197,94,.18)",  anim: "anim-roleta" },
+      troca:    { label: "Inversão",      color: "#38bdf8", soft: "rgba(56,189,248,.18)", anim: "anim-troca" },
+      economia: { label: "Mercado/Ink",   color: "#eab308", soft: "rgba(234,179,8,.18)",  anim: "anim-default" }
+    };
+
+    const DEFAULTS = [
+      { id: 1, name: "Taxa do Amor", theme: "imposto", duration: 0, effect: "Todos perdem 62% do Lore (arredonda para baixo); quem tiver mais de 20 perde 92%.", backlash: "Se já estiver em 0, o jogador à esquerda escolhe 1 personagem seu para tomar 2 de dano (ou descarta 1 carta)." },
+      { id: 2, name: "Censura Estreita", theme: "censura", duration: 5, effect: "Proibido falar 'eu'. Se falar, perde 2 de Lore; se não tiver, 1 personagem seu toma 2 de dano.", backlash: "Sem Lore nem personagens, descarta 1 carta (ou perde 1 de Inkwell na próxima vez que ganhar tinta)." },
+      { id: 3, name: "Horário de Verão do Governo", theme: "troca", duration: 4, effect: "Sentido da mesa inverte; o turno encerra na fase de Ready se não cantar 'Parabéns pra Você'.", backlash: "Sem cartas para virar nem Lore, o oponente à direita escolhe 1 carta da sua mão para ir ao descarte." },
+      { id: 4, name: "Inflação do Tinteiro", theme: "economia", duration: 3, effect: "Cartas custam +2 de Ink, exceto pagando 1 de Lore de suborno à esquerda.", backlash: "Sem Lore para subornar, a carta custa +3 de Ink (ou você não pode jogá-la neste turno)." },
+      { id: 5, name: "Greve dos Trabalhadores", theme: "caos", duration: 4, effect: "Sem Quest, exceto com justificativa convincente de hora extra.", backlash: "Sem personagens para fazer Quest, o jogador perde 1 de Lore no fim do turno (ou toma 1 de dano em um item/localização)." },
+      { id: 6, name: "Bateu no Portão", theme: "troca", duration: 0, effect: "Devolve 1 personagem da direita para a mão do dono; ele compra 1 e faz um elogio sincero.", backlash: "Sem personagens no alvo ou sem cartas no deck, quem não agir perde 1 de Lore (ou 1 personagem próprio toma 2 de dano)." },
+      { id: 7, name: "Dia de Troca de Corpos", theme: "troca", duration: 3, effect: "Controla mão e campo da esquerda; Lore continua com o dono original.", backlash: "Se um lado estiver vazio, o dono original recebe 1 de dano em um personagem seu por zona vazia (ou descarta 1 carta)." },
+      { id: 8, name: "Fiscalização da Receita", theme: "imposto", duration: 0, effect: "Maior Inkwell descarta 1 carta da mão ou destrói 1 item/localização.", backlash: "Sem mão, itens ou localizações, perde 2 de Lore (ou exaure 1 personagem pronto)." },
+      { id: 9, name: "Modo Silencioso (Biblioteca)", theme: "censura", duration: 5, effect: "Proibido falar nomes de cartas, habilidades ou personagens; quem falar exaure 1 personagem à escolha da mesa.", backlash: "Sem personagens, perde 2 de Lore (ou descarta 1 carta)." },
+      { id: 10, name: "Pirâmide Financeira", theme: "economia", duration: 3, effect: "Compra extra dá 1 de Lore ao jogador com menos Lore.", backlash: "Sem Lore para repassar, o comprador toma 2 de dano em 1 personagem (ou descarta 1 carta)." },
+      { id: 11, name: "Roleta da Torcida Organizada", theme: "roleta", duration: 4, effect: "Antes do dano de um Challenge, cada oponente escolhe Cara ou Coroa e rola 1 dado (par = Cara). Quem errar perde 1 de Lore.", backlash: "Com 0 de Lore, exaure 1 personagem pronto; sem personagens, descarta 1 carta (ou toma 2 de dano em 1 personagem escolhido pela mesa)." },
+      { id: 12, name: "Privatização dos Serviços", theme: "imposto", duration: 3, effect: "Ready exige permissão do líder de Lore; se negar, só metade desvira (arredonda para cima).", backlash: "Sem cartas para virar, o jogador perde 1 de Lore (ou toma 1 de dano no próximo personagem que entrar)." },
+      { id: 13, name: "Apagão no Bairro", theme: "caos", duration: 2, effect: "Habilidades de texto de personagens em campo são ignoradas.", backlash: "Sem personagens em campo, o jogador não pode jogar Actions ou Songs até o fim do próximo turno (ou perde 1 de Lore)." },
+      { id: 14, name: "Sorteio de Consolação", theme: "roleta", duration: 0, effect: "Menor Lore ganha +5 e compra 2; maior Lore perde 3 e elogia o deck vencedor.", backlash: "Líder sem Lore para perder tem 1 personagem banido/exaurido à escolha da mesa (ou descarta 2 cartas)." },
+      { id: 15, name: "Regra do Micro-ondas", theme: "caos", duration: 5, effect: "30 segundos por turno; estourando o tempo, encerra na hora.", backlash: "Sem ações restantes ou sem Lore, o próximo personagem que entrar começa com 1 de dano (ou exaurido)." },
+      { id: 16, name: "Reciclagem Forçada", theme: "roleta", duration: 0, effect: "Embaralha a mão e compra a mesma quantidade + 1.", backlash: "Sem deck para comprar, perde 3 de Lore (ou exaure todos os personagens)." },
+      { id: 17, name: "A Revolta das Cartas Pequenas", theme: "caos", duration: 4, effect: "Custo 1-2 ganha +3 Força e +1 Lore; custo 6+ tem Força pela metade (arredonda para baixo).", backlash: "Sem personagens afetados, o jogador perde 1 de Lore no fim do turno (ou descarta 1 carta)." },
+      { id: 18, name: "Voz do Além", theme: "censura", duration: 3, effect: "Action ou Song exige narração dramática, senão é anulada.", backlash: "Sem Action ou Song na mão, o jogador perde 1 de Lore ao comprar (ou toma 1 de dano em 1 personagem)." },
+      { id: 19, name: "Dança das Cadeiras", theme: "troca", duration: 0, effect: "Todos giram 1 cadeira para a direita assumindo o estado da mesa.", backlash: "Se um assento estiver sem Lore ou cartas, o dono daquele assento toma 2 de dano em 1 personagem (ou descarta 1 carta)." },
+      { id: 20, name: "Tiro no Escuro", theme: "economia", duration: 3, effect: "Compras do início do turno vão direto ao Inkwell viradas para baixo, sem olhar.", backlash: "Sem espaço no Inkwell ou deck vazio, perde 2 de Lore (ou exaure 1 personagem)." },
+      { id: 21, name: "Multa por Excesso de Velocidade", theme: "imposto", duration: 4, effect: "Mais de 1 personagem no turno custa 2 de Lore ou o 2º entra exaurido com 1 de dano.", backlash: "Sem Lore e sem personagens para punir, descarta 1 carta (ou o próximo Ink entra exaurido)." },
+      { id: 22, name: "Leilão de Terreno", theme: "economia", duration: 0, effect: "Todos põem 1 carta na mesa e dão lances em Lore; maior lance paga e leva tudo.", backlash: "Sem carta na mão ou sem Lore para cobrir lance, exaure 1 personagem (ou toma 2 de dano)." },
+      { id: 23, name: "Efeito Borboleta", theme: "caos", duration: 5, effect: "Ao jogar carta, a direita dá +1 ou -1 de dano em 1 personagem.", backlash: "Sem alvos válidos na mesa, quem jogou a carta perde 1 de Lore (ou descarta 1 carta)." },
+      { id: 24, name: "Espólio do Cartório", theme: "imposto", duration: 0, effect: "Olha o topo do próprio descarte e pode levar 1 carta à mão pagando 2 de Lore.", backlash: "Sem 2 de Lore (ou recusando), a carta volta ao topo e 1 personagem seu recebe 2 de dano (ou descarta 1 carta)." },
+      { id: 25, name: "Festival do Caos", theme: "caos", duration: 2, effect: "1 carta por turno custa 0 de Ink, sem restrição de cor ou custo.", backlash: "Sem cartas na mão para aproveitar, o jogador perde 1 de Lore (ou toma 1 de dano no próximo personagem que entrar)." }
+    ];
+
+    const SFX = (() => {
+      let ctx = null, enabled = true, volume = 0.35;
+      function ensureCtx() {
+        if (!enabled) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+        return ctx;
+      }
+      function tone(freq, type, duration, delay = 0, gainPeak = 0.3, endFreq = null) {
+        const c = ensureCtx(); if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator(), gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, gainPeak * volume), now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain); gain.connect(c.destination);
+        osc.start(now); osc.stop(now + duration + 0.02);
+      }
+      function noise(duration, filterFreq, gainPeak = 0.25) {
+        const c = ensureCtx(); if (!c) return;
+        const size = Math.floor(c.sampleRate * duration);
+        const buf = c.createBuffer(1, size, c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1;
+        const src = c.createBufferSource(); src.buffer = buf;
+        const filter = c.createBiquadFilter(); filter.type = "bandpass"; filter.frequency.value = filterFreq;
+        const gain = c.createGain(), now = c.currentTime;
+        gain.gain.setValueAtTime(Math.max(0.0001, gainPeak * volume), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        src.connect(filter); filter.connect(gain); gain.connect(c.destination);
+        src.start(now);
+      }
+      return {
+        tick() { tone(780, "triangle", 0.04, 0, 0.18); },
+        ui() { tone(520, "sine", 0.07, 0, 0.15); },
+        playTheme(theme) {
+          if (theme === "imposto") { tone(160, "square", 0.18, 0, 0.35, 65); noise(0.08, 420, 0.2); }
+          else if (theme === "censura") { tone(980, "sawtooth", 0.16, 0, 0.22); noise(0.14, 1800, 0.25); }
+          else if (theme === "roleta") { tone(360, "triangle", 0.12, 0, 0.25, 720); tone(720, "sine", 0.22, 0.11, 0.28, 1080); }
+          else if (theme === "troca") { tone(660, "sine", 0.12, 0, 0.25, 440); tone(440, "sine", 0.16, 0.12, 0.25, 780); }
+          else if (theme === "economia") { tone(1180, "sine", 0.09, 0, 0.22); tone(1560, "sine", 0.14, 0.08, 0.24); }
+          else { noise(0.24, 900, 0.32); tone(320, "sawtooth", 0.25, 0, 0.22, 95); }
+        },
+        setEnabled(v) { enabled = v; },
+        setVolume(v) { volume = Number(v); }
+      };
+    })();
+
+    let state = (() => {
+      try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (_) { return null; }
+    })() || { conditions: structuredClone(DEFAULTS), active: [], history: [], lastId: null };
+
+    const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); render(); };
+
+    function applyTheme(themeKey) {
+      const t = THEMES[themeKey] || THEMES.caos;
+      document.documentElement.style.setProperty("--theme-color", t.color);
+      document.documentElement.style.setProperty("--theme-soft", t.soft);
+      const stage = document.getElementById("stage");
+      stage.className = `stage ${t.anim}`;
+      void stage.offsetWidth;
+      document.getElementById("stageTheme").textContent = t.label;
+    }
+
+    function render() {
+      document.getElementById("metaInfo").textContent = `${state.conditions.length} no baralho • ${state.active.length} ativas na mesa`;
+
+      const activeEl = document.getElementById("activeList");
+      activeEl.innerHTML = state.active.length ? "" : '<div class="muted">Nenhuma condição ativa.</div>';
+      state.active.forEach((a, i) => {
+        const t = THEMES[a.theme] || THEMES.caos;
+        const div = document.createElement("div");
+        div.className = "active-card";
+        div.style.borderLeftColor = t.color;
+        div.innerHTML = `
+          <div class="row" style="justify-content:space-between;">
+            <strong>#${a.id} ${a.name}</strong>
+            <span class="pill">${a.duration === 0 ? "Instantâneo" : `${a.remaining} turno(s)`}</span>
+          </div>
+          <div style="margin-top:6px;">${a.effect}</div>
+          <div class="backlash"><strong>Backlash:</strong> ${a.backlash}</div>
+          <div class="row" style="margin-top:8px;">
+            ${a.duration > 0 ? `<button data-dec="${i}">-1 Turno</button>` : ""}
+            <button class="danger" data-end="${i}">Encerrar</button>
+          </div>`;
+        activeEl.appendChild(div);
+      });
+
+      const histEl = document.getElementById("historyList");
+      histEl.innerHTML = state.history.length
+        ? state.history.slice(0, 8).map(h => `<div style="padding:6px 0;border-bottom:1px solid var(--border);">#${h.id} <strong>${h.name}</strong> <span class="muted">(${THEMES[h.theme]?.label || "Caos"})</span></div>`).join("")
+        : "Sem histórico ainda.";
+
+      const q = (document.getElementById("searchDeck").value || "").toLowerCase();
+      const deckEl = document.getElementById("deckList");
+      deckEl.innerHTML = "";
+      state.conditions
+        .filter(c => !q || `${c.name} ${c.effect} ${c.theme}`.toLowerCase().includes(q))
+        .forEach(c => {
+          const t = THEMES[c.theme] || THEMES.caos;
+          const div = document.createElement("div");
+          div.className = "deck-row";
+          div.innerHTML = `
+            <div>
+              <strong>#${c.id} ${c.name}</strong> <span class="pill" style="border-color:${t.color}">${t.label}</span>
+              <div class="muted" style="margin-top:4px;">${c.effect}</div>
+              <div class="backlash"><strong>Backlash:</strong> ${c.backlash}</div>
+            </div>
+            <div class="row">
+              <button data-edit="${c.id}">Editar</button>
+              <button class="danger" data-del="${c.id}">Excluir</button>
+            </div>`;
+          deckEl.appendChild(div);
+        });
+    }
+
+    document.getElementById("btnSound").onclick = e => {
+      const next = !e.target.textContent.includes("Ligado");
+      SFX.setEnabled(next);
+      e.target.textContent = next ? "Som: Ligado" : "Som: Mudo";
+      if (next) SFX.ui();
+    };
+    document.getElementById("soundVol").oninput = e => SFX.setVolume(e.target.value);
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.onclick = () => {
+        SFX.ui();
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const v = btn.dataset.view;
+        document.getElementById("view-mesa").classList.toggle("hidden", v !== "mesa");
+        document.getElementById("view-baralho").classList.toggle("hidden", v !== "baralho");
+      };
+    });
+
+    document.getElementById("btnDraw").onclick = () => {
+      if (!state.conditions.length) return;
+      const btn = document.getElementById("btnDraw");
+      btn.disabled = true;
+      let ticks = 0;
+      const timer = setInterval(() => {
+        const sample = state.conditions[Math.floor(Math.random() * state.conditions.length)];
+        document.getElementById("stageTitle").textContent = `Sorteando... #${sample.id} ${sample.name}`;
+        SFX.tick();
+        if (++ticks >= 7) {
+          clearInterval(timer);
+          const pool = state.conditions.filter(c => c.id !== state.lastId);
+          const src = pool.length ? pool : state.conditions;
+          const picked = src[Math.floor(Math.random() * src.length)];
+          state.lastId = picked.id;
+          state.history.unshift(picked);
+          const entry = { ...picked, remaining: picked.duration };
+          state.active = document.getElementById("allowStack").checked ? [entry, ...state.active] : [entry];
+          applyTheme(picked.theme);
+          SFX.playTheme(picked.theme);
+          document.getElementById("stageTitle").textContent = `#${picked.id} ${picked.name}`;
+          document.getElementById("stageEffect").textContent = picked.effect;
+          const bl = document.getElementById("stageBacklash");
+          bl.classList.remove("hidden");
+          bl.innerHTML = `<strong>Backlash:</strong> ${picked.backlash}`;
+          btn.disabled = false;
+          save();
+        }
+      }, 85);
+    };
+
+    document.getElementById("btnTick").onclick = () => {
+      SFX.ui();
+      state.active = state.active
+        .filter(a => a.duration > 0)
+        .map(a => ({ ...a, remaining: a.remaining - 1 }))
+        .filter(a => a.remaining > 0);
+      save();
+    };
+
+    document.getElementById("condForm").onsubmit = e => {
+      e.preventDefault();
+      SFX.ui();
+      const editId = document.getElementById("editId").value;
+      const item = {
+        name: document.getElementById("name").value.trim(),
+        theme: document.getElementById("theme").value,
+        duration: Number(document.getElementById("duration").value),
+        effect: document.getElementById("effect").value.trim(),
+        backlash: document.getElementById("backlash").value.trim()
+      };
+      if (editId) {
+        state.conditions = state.conditions.map(c => String(c.id) === editId ? { ...c, ...item } : c);
+      } else {
+        const nextId = state.conditions.reduce((m, c) => Math.max(m, c.id), 0) + 1;
+        state.conditions.push({ id: nextId, ...item });
+      }
+      clearForm();
+      save();
+    };
+
+    function clearForm() {
+      document.getElementById("editId").value = "";
+      document.getElementById("formTitle").textContent = "Adicionar Condição";
+      document.getElementById("condForm").reset();
+    }
+    document.getElementById("btnCancel").onclick = clearForm;
+    document.getElementById("searchDeck").oninput = render;
+
+    document.addEventListener("click", e => {
+      if (e.target.dataset.end !== undefined) { SFX.ui(); state.active.splice(Number(e.target.dataset.end), 1); save(); }
+      if (e.target.dataset.dec !== undefined) {
+        SFX.ui();
+        const idx = Number(e.target.dataset.dec);
+        state.active[idx].remaining -= 1;
+        if (state.active[idx].remaining <= 0) state.active.splice(idx, 1);
+        save();
+      }
+      if (e.target.dataset.edit) {
+        const c = state.conditions.find(x => String(x.id) === e.target.dataset.edit);
+        if (!c) return;
+        document.querySelector('[data-view="baralho"]').click();
+        document.getElementById("editId").value = String(c.id);
+        document.getElementById("formTitle").textContent = `Editando #${c.id}`;
+        document.getElementById("name").value = c.name;
+        document.getElementById("theme").value = c.theme || "caos";
+        document.getElementById("duration").value = String(c.duration);
+        document.getElementById("effect").value = c.effect;
+        document.getElementById("backlash").value = c.backlash;
+      }
+      if (e.target.dataset.del) {
+        SFX.ui();
+        state.conditions = state.conditions.filter(x => String(x.id) !== e.target.dataset.del);
+        save();
+      }
+    });
+
+    document.getElementById("btnReset").onclick = () => {
+      SFX.ui();
+      state = { conditions: structuredClone(DEFAULTS), active: [], history: [], lastId: null };
+      save();
+    };
+
+    document.getElementById("btnExport").onclick = () => {
+      SFX.ui();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state.conditions, null, 2)], { type: "application/json" }));
+      a.download = "lorcana-commander-condicoes.json";
+      a.click();
+    };
+
+    const fileInput = document.getElementById("fileInput");
+    document.getElementById("btnImport").onclick = () => fileInput.click();
+    fileInput.onchange = async () => {
+      const f = fileInput.files?.[0];
+      if (!f) return;
+      const data = JSON.parse(await f.text());
+      if (Array.isArray(data)) { state.conditions = data; SFX.ui(); save(); }
+    };
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById("btnInstall");
+    window.addEventListener("beforeinstallprompt", e => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove("hidden");
+    });
+    installBtn.onclick = async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.add("hidden");
+    };
+
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    render();
+  </script>
+</body>
+</html>
