@@ -1,9 +1,20 @@
 {
-  "name": "Lorcana Commander — Chaos App",
+  "name": "Lorcana Commander — Chaos App v2",
   "short_name": "Lorcana Caos",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0c0f15",
   "theme_color": "#0c0f15",
-  "icons": []
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%230c0f15'/%3E%3Ccircle cx='96' cy='96' r='58' fill='none' stroke='%23f59e0b' stroke-width='12'/%3E%3Ctext x='96' y='114' text-anchor='middle' font-size='56' font-family='sans-serif' fill='%23f1f5f9'%3E30%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230c0f15'/%3E%3Ccircle cx='256' cy='256' r='156' fill='none' stroke='%23f59e0b' stroke-width='30'/%3E%3Ctext x='256' y='304' text-anchor='middle' font-size='148' font-family='sans-serif' fill='%23f1f5f9'%3E30%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
 }
