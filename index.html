@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0c0f15" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Lorcana Commander — Chaos App v2</title>
+  <title>Lorcana Commander — Chaos App v2.1</title>
   <style>
     :root {
       --bg: #0c0f15;
@@ -32,6 +32,7 @@
     }
     button:hover { border-color: var(--theme-color); }
     button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.primary { background: var(--theme-color); color: #111; border: none; }
     button.danger { border-color: rgba(239,68,68,.55); color: #fca5a5; }
     .tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -52,10 +53,23 @@
       position: relative; overflow: hidden;
       background: radial-gradient(circle at top right, var(--theme-soft), var(--panel) 62%);
       border: 1px solid var(--theme-color); border-radius: 16px; padding: 18px;
-      min-height: 156px; display: grid; gap: 8px;
+      min-height: 164px; display: grid; gap: 10px;
     }
+    .stage.is-resolved { border-style: dashed; opacity: 0.92; }
     .stage-badge { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--theme-color); font-weight: 700; }
-    .stage-title { font-size: 1.45rem; font-weight: 800; }
+    .stage-title { font-size: 1.5rem; font-weight: 800; }
+    .stage-pill {
+      font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--theme-color);
+      background: rgba(12, 15, 21, 0.72); color: var(--text);
+    }
+    .stage-pill.instant { background: var(--theme-color); color: #0c0f15; border-color: transparent; }
+    .stage-pill.resolved { background: rgba(34, 197, 94, 0.18); border-color: #22c55e; color: #bbf7d0; }
+    .stage-effect {
+      color: var(--text); font-size: 1rem; line-height: 1.48;
+      background: rgba(12, 15, 21, 0.62); border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px; padding: 11px 13px;
+    }
 
     @media (prefers-reduced-motion: no-preference) {
       .anim-roleta { animation: spinPop .55s cubic-bezier(.2,1.2,.4,1); }
@@ -92,7 +106,7 @@
   <div class="app">
     <header>
       <div>
-        <h1>Lorcana Commander — Chaos App v2</h1>
+        <h1>Lorcana Commander — Chaos App v2.1</h1>
         <div class="muted" id="metaInfo"></div>
       </div>
       <div class="tabs">
@@ -111,7 +125,10 @@
 
     <section class="stage" id="stage">
       <div class="row" style="justify-content:space-between;">
-        <span class="stage-badge" id="stageTheme">Pronto para o sorteio</span>
+        <div class="row" style="gap:8px;">
+          <span class="stage-badge" id="stageTheme">Pronto para o sorteio</span>
+          <span class="stage-pill hidden" id="stageDuration"></span>
+        </div>
         <div class="row">
           <label class="muted" style="display:flex;gap:6px;align-items:center;">
             <input type="checkbox" id="allowStack" checked style="width:auto;" /> Empilhar
@@ -126,12 +143,13 @@
             </select>
           </label>
           <button class="primary" id="btnDraw">Sortear Condição</button>
+          <button class="hidden" id="btnResolved">Marcar Resolvida</button>
           <button id="btnUndo">Desfazer Sorteio</button>
           <button id="btnTick">Avançar Rodada</button>
         </div>
       </div>
       <div class="stage-title" id="stageTitle">Nenhuma condição sorteada ainda</div>
-      <div id="stageEffect" class="muted">Toque em "Sortear Condição" para disparar o efeito, a animação e o som.</div>
+      <div id="stageEffect" class="stage-effect">Toque em "Sortear Condição" para disparar o efeito, a animação e o som.</div>
       <div class="backlash hidden" id="stageBacklash"></div>
     </section>
 
@@ -195,7 +213,7 @@
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    const KEY = "lorcana_commander_chaos_v2";
+    const KEY = "lorcana_commander_chaos_v2_1";
     const VALID_THEMES = ["caos", "imposto", "censura", "roleta", "troca", "economia"];
     const THEMES = {
       caos:     { label: "Caos Total",    color: "#f59e0b", soft: "rgba(245,158,11,.18)", anim: "anim-caos" },
@@ -258,7 +276,8 @@
         duration,
         effect,
         backlash: String(raw.backlash || "").trim(),
-        enabled: raw.enabled !== false
+        enabled: raw.enabled !== false,
+        resolved: Boolean(raw.resolved)
       };
     }
 
@@ -268,7 +287,8 @@
         active: [],
         history: [],
         undoStack: [],
-        lastUid: null
+        lastUid: null,
+        resolvedUid: null
       };
     }
 
@@ -282,7 +302,8 @@
           active: Array.isArray(parsed.active) ? parsed.active : [],
           history: Array.isArray(parsed.history) ? parsed.history.slice(0, 30) : [],
           undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(0, 5) : [],
-          lastUid: parsed.lastUid || null
+          lastUid: parsed.lastUid || null,
+          resolvedUid: parsed.resolvedUid || null
         };
       } catch (_) {
         return freshState();
@@ -377,6 +398,35 @@
       return div;
     }
 
+    function syncStageResolvedUI() {
+      const stage = document.getElementById("stage");
+      const btn = document.getElementById("btnResolved");
+      const durEl = document.getElementById("stageDuration");
+      const lastHist = state.history[0];
+      if (!lastHist) {
+        btn.classList.add("hidden");
+        stage.classList.remove("is-resolved");
+        return;
+      }
+
+      const isInstant = lastHist.duration === 0;
+      const isResolved = Boolean(isInstant && (lastHist.resolved || state.resolvedUid === lastHist.uid));
+
+      btn.classList.toggle("hidden", !isInstant || isResolved);
+      stage.classList.toggle("is-resolved", isResolved);
+
+      durEl.classList.remove("hidden", "instant", "resolved");
+      if (!isInstant) {
+        durEl.textContent = `${lastHist.duration} turno(s)`;
+      } else if (isResolved) {
+        durEl.textContent = "Instantâneo • Resolvida";
+        durEl.classList.add("resolved");
+      } else {
+        durEl.textContent = "Instantâneo";
+        durEl.classList.add("instant");
+      }
+    }
+
     function render() {
       const enabledCount = state.conditions.filter(c => c.enabled !== false).length;
       document.getElementById("metaInfo").textContent =
@@ -448,7 +498,7 @@
           const row = document.createElement("div");
           row.style.padding = "6px 0";
           row.style.borderBottom = "1px solid var(--border)";
-          const tag = h.duration === 0 ? "Instantâneo" : `${h.duration}t`;
+          const tag = h.duration === 0 ? (h.resolved ? "Instantâneo • Resolvida" : "Instantâneo") : `${h.duration}t`;
           row.textContent = `#${h.id} ${h.name} (${THEMES[h.theme]?.label || "Caos"} • ${tag})`;
           histEl.appendChild(row);
         });
@@ -524,6 +574,8 @@
           row.append(left, right);
           deckEl.appendChild(row);
         });
+
+      syncStageResolvedUI();
     }
 
     document.getElementById("btnSound").onclick = e => {
@@ -574,7 +626,8 @@
           state.undoStack.unshift({
             active: structuredClone(state.active),
             history: structuredClone(state.history),
-            lastUid: state.lastUid
+            lastUid: state.lastUid,
+            resolvedUid: state.resolvedUid
           });
           state.undoStack = state.undoStack.slice(0, 5);
 
@@ -582,7 +635,8 @@
           const src = noRepeat.length ? noRepeat : enabledPool;
           const picked = src[Math.floor(Math.random() * src.length)];
           state.lastUid = picked.uid;
-          state.history.unshift(picked);
+          state.resolvedUid = null;
+          state.history.unshift({ ...picked, resolved: false });
 
           if (picked.duration > 0) {
             const cap = Number(document.getElementById("stackCap").value) || 3;
@@ -613,6 +667,16 @@
       }, 85);
     };
 
+    document.getElementById("btnResolved").onclick = () => {
+      const lastHist = state.history[0];
+      if (!lastHist || lastHist.duration !== 0) return;
+      SFX.ui();
+      state.resolvedUid = lastHist.uid;
+      state.history[0] = { ...lastHist, resolved: true };
+      save();
+      showToast(`#${lastHist.id} marcada como resolvida.`);
+    };
+
     document.getElementById("btnUndo").onclick = () => {
       const prev = state.undoStack.shift();
       if (!prev) return;
@@ -620,6 +684,7 @@
       state.active = prev.active;
       state.history = prev.history;
       state.lastUid = prev.lastUid;
+      state.resolvedUid = prev.resolvedUid ?? null;
       save();
       showToast("Último sorteio desfeito.");
     };
@@ -650,7 +715,7 @@
         showToast("Condição atualizada.");
       } else {
         const nextId = state.conditions.reduce((m, c) => Math.max(m, c.id), 0) + 1;
-        state.conditions.push({ uid: `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, id: nextId, enabled: true, ...item });
+        state.conditions.push({ uid: `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, id: nextId, enabled: true, resolved: false, ...item });
         showToast("Condição adicionada.");
       }
       clearForm();
