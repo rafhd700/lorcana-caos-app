@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0c0f15" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Lorcana Commander — Chaos App v2.5</title>
+  <title>Lorcana Commander — Chaos App v4</title>
   <style>
     :root {
       --bg: #0c0f15;
@@ -108,7 +108,7 @@
   <div class="app">
     <header>
       <div>
-        <h1>Lorcana Commander — Chaos App v2.5</h1>
+        <h1>Lorcana Commander — Chaos App v4</h1>
         <div class="muted" id="metaInfo"></div>
       </div>
       <div class="tabs">
@@ -148,6 +148,7 @@
           <button class="hidden" id="btnResolved">Marcar Resolvida</button>
           <button id="btnUndo">Desfazer Sorteio</button>
           <button id="btnTick">Avançar Rodada</button>
+          <button class="danger" id="btnNewMatch">Nova Partida</button>
         </div>
       </div>
       <div class="stage-title" id="stageTitle">Nenhuma condição sorteada ainda</div>
@@ -223,7 +224,7 @@
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    const KEY = "lorcana_commander_chaos_v2_5";
+    const KEY = "lorcana_commander_chaos_v4";
     const CONDITIONS_URL = "./conditions.json";
     const VALID_THEMES = ["caos", "imposto", "censura", "roleta", "troca", "economia"];
     const THEMES = {
@@ -754,6 +755,28 @@
         .map(a => ({ ...a, remaining: a.remaining - 1 }))
         .filter(a => a.remaining > 0);
       save();
+    };
+
+    document.getElementById("btnNewMatch").onclick = () => {
+      if (!confirm("Recomeçar a partida? Isso limpa condições ativas, histórico e desfazer (mantém o baralho atual).")) return;
+      SFX.ui();
+      state.active = [];
+      state.history = [];
+      state.undoStack = [];
+      state.lastUid = null;
+      state.resolvedUid = null;
+      state.pendingInstantUid = null;
+
+      document.getElementById("stageTheme").textContent = "Pronto para o sorteio";
+      document.getElementById("stageTitle").textContent = "Nenhuma condição sorteada ainda";
+      document.getElementById("stageEffect").textContent = 'Toque em "Sortear Condição" para disparar o efeito, a animação e o som.';
+      document.getElementById("stageDuration").classList.add("hidden");
+      document.getElementById("stageBacklash").classList.add("hidden");
+      document.getElementById("stageLockNote").classList.add("hidden");
+      document.getElementById("stage").classList.remove("is-resolved", "is-pending-instant");
+
+      save();
+      showToast("Partida reiniciada.");
     };
 
     document.getElementById("condForm").onsubmit = e => {
