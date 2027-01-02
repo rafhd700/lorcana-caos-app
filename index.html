@@ -28,7 +28,7 @@
     button {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
       padding: 10px 13px; border-radius: 10px; cursor: pointer; font-weight: 600;
-      transition: transform .12s, border-color .15s; min-height: 40px;
+      transition: transform .12s, border-color .15s; min-height: 40px; white-space: nowrap;
     }
     button:hover { border-color: var(--theme-color); }
     button:active { transform: scale(0.97); }
@@ -53,19 +53,25 @@
       position: relative; overflow: hidden;
       background: radial-gradient(circle at top right, var(--theme-soft), var(--panel) 62%);
       border: 1px solid var(--theme-color); border-radius: 16px; padding: 18px;
-      min-height: 164px; display: grid; gap: 10px;
+      min-height: 164px; display: grid; gap: 12px;
     }
-    .stage.is-resolved { border-style: dashed; opacity: 0.92; }
+    .stage.is-resolved { border-style: dashed; opacity: 0.94; }
     .stage.is-pending-instant { box-shadow: 0 0 0 2px var(--theme-color), 0 12px 32px rgba(0, 0, 0, 0.45); }
+    .stage-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .stage-meta { display: flex; align-items: center; gap: 8px; min-height: 28px; }
     .stage-badge { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--theme-color); font-weight: 700; }
     .stage-title { font-size: 1.5rem; font-weight: 800; }
     .stage-pill {
       font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
       padding: 4px 10px; border-radius: 999px; border: 1px solid var(--theme-color);
-      background: rgba(12, 15, 21, 0.72); color: var(--text);
+      background: rgba(12, 15, 21, 0.72); color: var(--text); white-space: nowrap;
     }
     .stage-pill.instant { background: var(--theme-color); color: #0c0f15; border-color: transparent; }
     .stage-pill.resolved { background: rgba(34, 197, 94, 0.18); border-color: #22c55e; color: #bbf7d0; }
+    .stage-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .stage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .stage-effect {
       color: var(--text); font-size: 1rem; line-height: 1.48;
       background: rgba(12, 15, 21, 0.62); border: 1px solid rgba(255, 255, 255, 0.09);
@@ -117,6 +123,7 @@
         <button id="btnWake">Tela: Normal</button>
         <button class="tab active" data-view="mesa">Mesa</button>
         <button class="tab" data-view="baralho">Baralho &amp; Editor</button>
+        <button class="danger" id="btnNewMatch">Nova Partida</button>
         <button class="hidden" id="btnInstall">Instalar App</button>
       </div>
     </header>
@@ -126,12 +133,12 @@
     </div>
 
     <section class="stage" id="stage">
-      <div class="row" style="justify-content:space-between;">
-        <div class="row" style="gap:8px;">
+      <div class="stage-top">
+        <div class="stage-meta">
           <span class="stage-badge" id="stageTheme">Pronto para o sorteio</span>
           <span class="stage-pill hidden" id="stageDuration"></span>
         </div>
-        <div class="row">
+        <div class="stage-controls">
           <label class="muted" style="display:flex;gap:6px;align-items:center;">
             <input type="checkbox" id="allowStack" checked style="width:auto;" /> Empilhar
           </label>
@@ -144,13 +151,16 @@
               <option value="99">Sem teto</option>
             </select>
           </label>
-          <button class="primary" id="btnDraw">Sortear Condição</button>
-          <button class="hidden" id="btnResolved">Marcar Resolvida</button>
-          <button id="btnUndo">Desfazer Sorteio</button>
-          <button id="btnTick">Avançar Rodada</button>
-          <button class="danger" id="btnNewMatch">Nova Partida</button>
         </div>
       </div>
+
+      <div class="stage-actions">
+        <button class="primary" id="btnDraw">Sortear Condição</button>
+        <button class="hidden" id="btnResolved">Marcar Resolvida</button>
+        <button id="btnUndo">Desfazer Sorteio</button>
+        <button id="btnTick">Avançar Rodada</button>
+      </div>
+
       <div class="stage-title" id="stageTitle">Nenhuma condição sorteada ainda</div>
       <div id="stageEffect" class="stage-effect">Toque em "Sortear Condição" para disparar o efeito, a animação e o som.</div>
       <div class="stage-lock-note hidden" id="stageLockNote">
@@ -407,7 +417,11 @@
       document.documentElement.style.setProperty("--theme-color", t.color);
       document.documentElement.style.setProperty("--theme-soft", t.soft);
       const stage = document.getElementById("stage");
+      const isResolved = stage.classList.contains("is-resolved");
+      const isPending = stage.classList.contains("is-pending-instant");
       stage.className = `stage ${t.anim}`;
+      if (isResolved) stage.classList.add("is-resolved");
+      if (isPending) stage.classList.add("is-pending-instant");
       void stage.offsetWidth;
       document.getElementById("stageTheme").textContent = t.label;
     }
