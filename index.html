@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0c0f15" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Lorcana Commander — Chaos App v2.3</title>
+  <title>Lorcana Commander — Chaos App v2.4</title>
   <style>
     :root {
       --bg: #0c0f15;
@@ -108,7 +108,7 @@
   <div class="app">
     <header>
       <div>
-        <h1>Lorcana Commander — Chaos App v2.3</h1>
+        <h1>Lorcana Commander — Chaos App v2.4</h1>
         <div class="muted" id="metaInfo"></div>
       </div>
       <div class="tabs">
@@ -122,7 +122,7 @@
     </header>
 
     <div class="notice">
-      <strong>Regra Global (40 Lore):</strong> nenhum bônus de Lore vindo de condição pode vencer o jogo — o teto por condição é <strong>39 Lore</strong>. Instantâneas resolvem na hora, travam o próximo sorteio até serem marcadas como resolvidas e respeitam o peso do baralho.
+      <strong>Regra Global (40 Lore):</strong> nenhum bônus de Lore vindo de condição pode vencer o jogo — o teto por condição é <strong>39 Lore</strong>. Condições vêm de <code>conditions.json</code>.
     </div>
 
     <section class="stage" id="stage">
@@ -174,9 +174,10 @@
         <div class="row" style="justify-content:space-between;margin-bottom:10px;">
           <input type="search" id="searchDeck" placeholder="Buscar por nome, efeito ou tema..." style="max-width:340px;" />
           <div class="row">
+            <button id="btnSync">Sync JSON</button>
             <button id="btnExport">Exportar JSON</button>
             <button id="btnImport">Importar JSON</button>
-            <button class="danger" id="btnReset">Restaurar 30</button>
+            <button class="danger" id="btnReset">Recarregar Base</button>
             <input type="file" id="fileInput" class="hidden" accept=".json" />
           </div>
         </div>
@@ -222,7 +223,8 @@
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    const KEY = "lorcana_commander_chaos_v2_3";
+    const KEY = "lorcana_commander_chaos_v2_4";
+    const CONDITIONS_URL = "./conditions.json";
     const VALID_THEMES = ["caos", "imposto", "censura", "roleta", "troca", "economia"];
     const THEMES = {
       caos:     { label: "Caos Total",    color: "#f59e0b", soft: "rgba(245,158,11,.18)", anim: "anim-caos" },
@@ -232,40 +234,6 @@
       troca:    { label: "Inversão",      color: "#38bdf8", soft: "rgba(56,189,248,.18)", anim: "anim-troca" },
       economia: { label: "Mercado/Ink",   color: "#eab308", soft: "rgba(234,179,8,.18)",  anim: "anim-default" }
     };
-
-    const DEFAULTS = [
-      { id: 1, name: "Taxa do Amor", theme: "imposto", duration: 0, weight: 0.75, effect: "Cada jogador perde 35% do próprio Lore (arredonda p/ baixo); quem tiver 28+ perde 55%.", backlash: "Se um jogador tiver 0 de Lore, o oponente à esquerda escolhe 1 personagem desse jogador para receber 3 de dano (ou o jogador descarta 1 carta)." },
-      { id: 2, name: "Censura Estreita", theme: "censura", duration: 5, weight: 1, effect: "Nenhum jogador pode falar 'eu'. Se um jogador falar, perde 4 de Lore.", backlash: "Se o jogador tiver 0 de Lore, 1 personagem dele recebe 3 de dano (ou ele descarta 1 carta; sem mão, o próximo Ink dele entra exaurido)." },
-      { id: 3, name: "Horário de Verão", theme: "troca", duration: 4, weight: 1, effect: "A ordem de turnos inverte agora. Em cada turno, o jogador ativo encerra na fase de Ready se não cantar 1 verso de 'Parabéns'.", backlash: "" },
-      { id: 4, name: "Inflação do Tinteiro", theme: "economia", duration: 3, weight: 1, effect: "Cada jogador paga +2 Ink para jogar cartas, exceto se pagar 2 de Lore para o oponente à esquerda como suborno.", backlash: "" },
-      { id: 5, name: "Câmara de Compensação", theme: "roleta", duration: 3, weight: 1, effect: "No início do turno, cada jogador revela o topo do próprio deck e escolhe Par ou Ímpar para o custo de Ink da carta — se errar, perde 3 de Lore (custo 0 conta como Par).", backlash: "Se o jogador tiver 0 de Lore, 1 personagem próprio recebe 3 de dano (ou ele descarta 1 carta)." },
-      { id: 6, name: "Bateu no Portão", theme: "troca", duration: 0, weight: 1, effect: "Cada jogador devolve 1 personagem do oponente à direita para a mão do dono; o dono compra 1 carta e faz 1 elogio a quem devolveu.", backlash: "Se o alvo não tiver personagens, o jogador alvo descarta 2 cartas aleatórias ou 1 carta à escolha de quem executou a ação (sem cartas na mão, o jogador alvo perde 25% do Lore, arredondado para cima)." },
-      { id: 7, name: "Troca de Corpos (Light)", theme: "troca", duration: 2, weight: 1, effect: "Cada jogador troca apenas a mão com o jogador à esquerda (decks e campos ficam com os donos).", backlash: "Se algum dos dois estiver com a mão vazia, o dono original perde 2 de Lore (ou 1 personagem dele recebe 2 de dano)." },
-      { id: 8, name: "Fiscalização da Receita", theme: "imposto", duration: 0, weight: 1, effect: "O jogador com mais cartas no Inkwell descarta 1 carta da mão ou destrói 1 item/localização próprio.", backlash: "Se ele não tiver mão, itens ou localizações, perde 4 de Lore (ou exaure 2 personagens prontos dele)." },
-      { id: 9, name: "Modo Silencioso", theme: "censura", duration: 5, weight: 1, effect: "Nenhum jogador pode falar nomes de cartas, habilidades ou personagens. Se um jogador falar, descarta 1 carta da mão.", backlash: "Se o jogador não tiver cartas na mão, perde 2 de Lore." },
-      { id: 10, name: "Pirâmide Financeira", theme: "economia", duration: 3, weight: 1, effect: "Sempre que um jogador comprar carta extra (fora da compra normal do turno), entrega 2 de Lore ao jogador com menor Lore.", backlash: "Se o comprador não tiver 2 de Lore, 1 personagem dele recebe 3 de dano (ou ele descarta 1 carta)." },
-      { id: 11, name: "Leilão Reverso de Lore", theme: "economia", duration: 4, weight: 1, effect: "Sempre que um jogador declarar Challenge, o oponente desafiado pode pagar 4 de Lore ou descartar 1 carta para cancelar o ataque; se não fizer isso, o desafio ocorre normalmente e o atacante ganha +2 de Força neste combate.", backlash: "" },
-      { id: 12, name: "Privatização", theme: "imposto", duration: 3, weight: 1, effect: "Na fase de Ready, cada jogador pede aval ao líder de Lore; se o líder negar, só metade das cartas do jogador desvira (arredonda p/ cima).", backlash: "Se o jogador não tiver cartas para virar, perde 2 de Lore (ou o próximo personagem dele entra com 2 de dano)." },
-      { id: 13, name: "Apagão no Bairro", theme: "caos", duration: 2, weight: 1, effect: "As habilidades de texto de todos os personagens em campo são ignoradas para todos os jogadores.", backlash: "" },
-      { id: 14, name: "Sorteio de Consolação", theme: "roleta", duration: 0, weight: 0.75, effect: "O jogador com menor Lore ganha +6 Lore (até 39, sem vencer por isso) e compra 2 cartas; o líder de Lore perde -6 Lore e descarta 2 cartas.", backlash: "" },
-      { id: 15, name: "Regra do Micro-ondas", theme: "caos", duration: 5, weight: 1, effect: "Cada jogador tem 30s para concluir o próprio turno; se estourar o tempo, o turno termina na hora.", backlash: "" },
-      { id: 16, name: "Reciclagem Forçada", theme: "roleta", duration: 0, weight: 1.25, effect: "Cada jogador embaralha a própria mão no deck e compra a mesma quantidade de cartas + 1.", backlash: "" },
-      { id: 17, name: "Revolta das Cartas Pequenas", theme: "caos", duration: 4, weight: 1, effect: "Para todos os jogadores, personagens de custo 1-2 ganham +3 Força; personagens de custo 6+ têm a Força reduzida pela metade (arredonda p/ baixo).", backlash: "" },
-      { id: 18, name: "Voz do Além", theme: "censura", duration: 3, weight: 1, effect: "Ao jogar Songs, o jogador deve cantar um trecho da música que a carta faz referência.", backlash: "Caso o jogador se recuse a cantar, o efeito da carta é anulado e ele descarta 1 carta." },
-      { id: 19, name: "Rotação de Placar", theme: "troca", duration: 0, weight: 0.5, effect: "Sem mover cadeiras, decks ou campos: os jogadores rotacionam apenas os totais de Lore 1 passo para a direita (o Lore do jogador X vai para o jogador à direita dele).", backlash: "Se algum jogador tiver 0 de Lore para repassar, o jogador que passou 0 de Lore descarta 3 cartas." },
-      { id: 20, name: "Tiro no Escuro", theme: "economia", duration: 3, weight: 1, effect: "Em vez de ir para a mão, a compra normal do início do turno de cada jogador entra virada para baixo no Inkwell sem ser olhada.", backlash: "" },
-      { id: 21, name: "Multa de Velocidade", theme: "imposto", duration: 4, weight: 1, effect: "A partir do 2º personagem jogado no mesmo turno, o jogador paga 3 de Lore ou o personagem entra exaurido com 2 de dano.", backlash: "" },
-      { id: 22, name: "Leilão de Terreno", theme: "economia", duration: 0, weight: 1, effect: "Cada jogador põe 1 carta da mão no centro (virada p/ cima) e dá lances em Lore; o maior lance paga o Lore e leva todas as cartas.", backlash: "" },
-      { id: 23, name: "Efeito Borboleta", theme: "caos", duration: 5, weight: 1.25, effect: "Quando um jogador joga uma carta, o jogador à direita dele escolhe 1 personagem em campo para receber +2 ou -2 de Força; o efeito dura até o final do próximo turno.", backlash: "" },
-      { id: 24, name: "Espólio do Cartório", theme: "imposto", duration: 0, weight: 1, effect: "Cada jogador olha o topo do próprio descarte e pode mover 1 carta dali para a mão pagando 4 de Lore.", backlash: "" },
-      { id: 25, name: "Festival do Caos (Teto)", theme: "caos", duration: 2, weight: 0.75, effect: "Em cada turno, o jogador pode jogar 1 carta de custo até 5 pagando 0 Ink (sem restrição de cor).", backlash: "" },
-      { id: 26, name: "Malha Fina do Inkwell", theme: "imposto", duration: 3, weight: 1, effect: "Na fase de Set Ink, cada jogador só pode colocar cartas viradas para baixo no Inkwell se pagar 2 de Lore para o banco (remover do placar).", backlash: "Se o jogador tiver menos de 2 de Lore, ele não pode inkar neste turno." },
-      { id: 27, name: "Feriado Bancário", theme: "economia", duration: 0, weight: 1, effect: "Cada jogador ganha +4 de Lore (até 39, sem vencer por isso) se não tiver feito Quest no último turno; quem já estiver com 36+ de Lore ganha apenas +1 de Lore (também travado em 39).", backlash: "" },
-      { id: 28, name: "Veto de Repertório", theme: "censura", duration: 2, weight: 1, effect: "Sempre que um jogador jogar uma Song, o oponente à esquerda pode pagar 3 de Lore para cancelar o efeito da Song (a carta ainda vai para o descarte).", backlash: "" },
-      { id: 29, name: "Apostas na Antessala", theme: "roleta", duration: 0, weight: 1, effect: "Seja X o número de jogadores ativos na partida. Todos escolhem secretamente um número de 1 a X e revelam juntos. Empates perdem 5 de Lore e descartam 1 carta (fora da contagem). Restando 1 válido, ganha +5 Lore (até 39) e compra 2; com 2+, menor ganha +5 (até 39) e maior perde 3.", backlash: "Se um jogador empatado tiver 0 de Lore, 1 personagem próprio recebe 3 de dano (ou, sem personagens, o próximo Ink entra exaurido)." },
-      { id: 30, name: "Chamado do Além", theme: "troca", duration: 2, weight: 1, effect: "No início do turno, o jogador ativo pode escolher 1 personagem do próprio descarte e jogá-lo de graça no campo. Ele ganha Rush neste turno e, no fim do turno, vai para o fundo do deck.", backlash: "" },
-      { id: 31, name: "Reorganização do Tinteiro", theme: "troca", duration: 0, weight: 0.75, effect: "Cada jogador junta as cartas do próprio Inkwell com a própria mão, embaralha esse conjunto e escolhe até 3 cartas (ou todas, se tiver menos de 3) para permanecerem no Inkwell (viradas para baixo); as demais voltam para a mão do jogador.", backlash: "" }
-    ].map(c => ({ ...c, uid: `def-${c.id}`, enabled: true }));
 
     function normalizeWeight(raw) {
       const n = Number(raw);
@@ -309,9 +277,9 @@
       return pool[pool.length - 1];
     }
 
-    function freshState() {
+    function freshState(conditions = []) {
       return {
-        conditions: structuredClone(DEFAULTS),
+        conditions,
         active: [],
         history: [],
         undoStack: [],
@@ -324,10 +292,10 @@
     let state = (() => {
       try {
         const parsed = JSON.parse(localStorage.getItem(KEY));
-        if (!parsed || !Array.isArray(parsed.conditions)) return freshState();
+        if (!parsed || !Array.isArray(parsed.conditions)) return freshState([]);
         const conds = parsed.conditions.map(normalizeCondition).filter(Boolean);
         return {
-          conditions: conds.length ? conds : structuredClone(DEFAULTS),
+          conditions: conds,
           active: Array.isArray(parsed.active) ? parsed.active : [],
           history: Array.isArray(parsed.history) ? parsed.history.slice(0, 30) : [],
           undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(0, 5) : [],
@@ -336,7 +304,7 @@
           pendingInstantUid: parsed.pendingInstantUid || null
         };
       } catch (_) {
-        return freshState();
+        return freshState([]);
       }
     })();
 
@@ -354,6 +322,26 @@
       localStorage.setItem(KEY, JSON.stringify(state));
       render();
     };
+
+    async function loadRemoteConditions({ force = false, clearMatch = false } = {}) {
+      try {
+        const res = await fetch(`${CONDITIONS_URL}?v=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!Array.isArray(data)) throw new Error("conditions.json precisa ser um array.");
+        const valid = data.map(normalizeCondition).filter(Boolean);
+        if (!valid.length) throw new Error("Nenhuma condição válida em conditions.json.");
+
+        const shouldApply = force || clearMatch || state.conditions.length === 0;
+        if (shouldApply) {
+          state = clearMatch ? freshState(valid) : { ...state, conditions: valid };
+          save();
+          if (force || clearMatch) showToast(`Sincronizadas ${valid.length} condições do conditions.json.`);
+        }
+      } catch (err) {
+        if (force || clearMatch) showToast(`Falha ao carregar conditions.json: ${err.message}`);
+      }
+    }
 
     const SFX = (() => {
       let ctx = null, enabled = true, volume = 0.35;
@@ -440,7 +428,7 @@
         btnResolved.classList.add("hidden");
         stage.classList.remove("is-resolved", "is-pending-instant");
         lockNote.classList.add("hidden");
-        btnDraw.disabled = false;
+        btnDraw.disabled = state.conditions.length === 0;
         return;
       }
 
@@ -452,7 +440,7 @@
       stage.classList.toggle("is-resolved", isResolved);
       stage.classList.toggle("is-pending-instant", hasPendingInstant);
       lockNote.classList.toggle("hidden", !hasPendingInstant);
-      btnDraw.disabled = hasPendingInstant;
+      btnDraw.disabled = hasPendingInstant || state.conditions.length === 0;
 
       durEl.classList.remove("hidden", "instant", "resolved");
       if (!isInstant) {
@@ -546,6 +534,12 @@
       const q = (document.getElementById("searchDeck").value || "").toLowerCase();
       const deckEl = document.getElementById("deckList");
       deckEl.replaceChildren();
+      if (!state.conditions.length) {
+        const empty = document.createElement("div");
+        empty.className = "muted";
+        empty.textContent = "Carregando conditions.json... (se estiver offline, use Importar JSON).";
+        deckEl.appendChild(empty);
+      }
       state.conditions
         .filter(c => !q || `${c.name} ${c.effect} ${c.theme}`.toLowerCase().includes(q))
         .forEach(c => {
@@ -780,12 +774,16 @@
     document.getElementById("btnCancel").onclick = clearForm;
     document.getElementById("searchDeck").oninput = render;
 
-    document.getElementById("btnReset").onclick = () => {
-      if (!confirm("Restaurar as 30 condições padrão e limpar ativas/histórico?")) return;
+    document.getElementById("btnSync").onclick = () => {
+      if (!confirm("Substituir o baralho local pelo conditions.json do servidor (mantendo ativas/histórico)?")) return;
       SFX.ui();
-      state = freshState();
-      save();
-      showToast("Baralho restaurado para 30 condições.");
+      loadRemoteConditions({ force: true });
+    };
+
+    document.getElementById("btnReset").onclick = () => {
+      if (!confirm("Recarregar conditions.json e limpar ativas/histórico?")) return;
+      SFX.ui();
+      loadRemoteConditions({ clearMatch: true });
     };
 
     document.getElementById("btnExport").onclick = () => {
@@ -794,7 +792,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "lorcana-commander-30-condicoes.json";
+      a.download = "conditions.json";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
@@ -839,6 +837,7 @@
     }
 
     render();
+    loadRemoteConditions({ force: false });
   </script>
 </body>
 </html>
