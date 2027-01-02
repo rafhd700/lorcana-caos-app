@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0c0f15" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Lorcana Commander — Chaos App v2.4</title>
+  <title>Lorcana Commander — Chaos App v2.5</title>
   <style>
     :root {
       --bg: #0c0f15;
@@ -108,7 +108,7 @@
   <div class="app">
     <header>
       <div>
-        <h1>Lorcana Commander — Chaos App v2.4</h1>
+        <h1>Lorcana Commander — Chaos App v2.5</h1>
         <div class="muted" id="metaInfo"></div>
       </div>
       <div class="tabs">
@@ -223,7 +223,7 @@
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    const KEY = "lorcana_commander_chaos_v2_4";
+    const KEY = "lorcana_commander_chaos_v2_5";
     const CONDITIONS_URL = "./conditions.json";
     const VALID_THEMES = ["caos", "imposto", "censura", "roleta", "troca", "economia"];
     const THEMES = {
@@ -307,6 +307,10 @@
         return freshState([]);
       }
     })();
+
+    function getActiveUidSet() {
+      return new Set(state.active.filter(a => a.remaining > 0).map(a => a.uid));
+    }
 
     let toastTimer = null;
     function showToast(msg) {
@@ -456,8 +460,10 @@
 
     function render() {
       const enabledCount = state.conditions.filter(c => c.enabled !== false).length;
+      const activeUids = getActiveUidSet();
+      const availableCount = state.conditions.filter(c => c.enabled !== false && !activeUids.has(c.uid)).length;
       document.getElementById("metaInfo").textContent =
-        `${enabledCount}/${state.conditions.length} no sorteio • ${state.active.length} contínuas ativas`;
+        `${availableCount} disponíveis no sorteio (${enabledCount}/${state.conditions.length} ligadas) • ${state.active.length} contínuas ativas`;
       document.getElementById("btnUndo").disabled = state.undoStack.length === 0;
 
       const activeEl = document.getElementById("activeList");
@@ -650,8 +656,11 @@
       if (state.pendingInstantUid) {
         return showToast("Resolva a condição instantânea atual antes de sortear outra.");
       }
-      const enabledPool = state.conditions.filter(c => c.enabled !== false);
-      if (!enabledPool.length) return showToast("Nenhuma condição habilitada para sorteio.");
+      const activeUids = getActiveUidSet();
+      const enabledPool = state.conditions.filter(c => c.enabled !== false && !activeUids.has(c.uid));
+      if (!enabledPool.length) {
+        return showToast("Todas as condições disponíveis já estão ativas na mesa.");
+      }
       const btn = document.getElementById("btnDraw");
       btn.disabled = true;
       let ticks = 0;
@@ -670,8 +679,15 @@
           });
           state.undoStack = state.undoStack.slice(0, 5);
 
-          const noRepeat = enabledPool.filter(c => c.uid !== state.lastUid);
-          const src = noRepeat.length ? noRepeat : enabledPool;
+          const currentActiveUids = getActiveUidSet();
+          const freshPool = state.conditions.filter(c => c.enabled !== false && !currentActiveUids.has(c.uid));
+          if (!freshPool.length) {
+            btn.disabled = false;
+            return showToast("Todas as condições disponíveis já estão ativas na mesa.");
+          }
+
+          const noRepeat = freshPool.filter(c => c.uid !== state.lastUid);
+          const src = noRepeat.length ? noRepeat : freshPool;
           const picked = weightedPick(src);
           state.lastUid = picked.uid;
           state.resolvedUid = null;
@@ -681,10 +697,11 @@
           if (picked.duration > 0) {
             const cap = Number(document.getElementById("stackCap").value) || 3;
             const entry = { ...picked, remaining: picked.duration };
+            const dedupedActive = state.active.filter(a => a.uid !== picked.uid);
             if (!document.getElementById("allowStack").checked) {
               state.active = [entry];
             } else {
-              state.active = [entry, ...state.active].slice(0, cap);
+              state.active = [entry, ...dedupedActive].slice(0, cap);
             }
           }
 
